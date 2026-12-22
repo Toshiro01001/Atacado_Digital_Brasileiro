@@ -231,6 +231,23 @@ async function fluxo(navegador, base, nome, opcoes) {
     await p2.close();
   }
 
+  // Teclado: redesenhar a mesma tela não pode jogar o foco para o topo
+  const focado = () => p.evaluate(() => { const e = document.activeElement; return e === document.body ? 'body' : `${e.tagName.toLowerCase()}|${e.textContent.trim()}`; });
+  await irPara(p, base, '#/catalogo', '.formulario');
+  for (const n of [0, 1]) { await p.locator('.formulario .botao-adicionar').nth(n).focus(); await p.keyboard.press('Enter'); }
+  await irPara(p, base, '#/pedido', '.qtd-pedido');
+  const remover = p.locator('button', { hasText: /^Remover / });
+  const segundo = await remover.nth(1).textContent();
+  await remover.first().focus(); await p.keyboard.press('Enter');
+  t('teclado: remover item leva o foco ao item seguinte', (await focado()) === `button|${segundo}`, await focado());
+  await p.locator('.qtd-pedido').first().focus(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Tab');
+  t('teclado: mudar quantidade e apertar Tab segue para o botão ao lado', (await focado()) === `button|${segundo}`, await focado());
+  await remover.first().focus(); await p.keyboard.press('Enter');
+  t('teclado: remover o último item leva o foco ao título', (await focado()) === 'h1|Pedido atual', await focado());
+  await irPara(p, base, '#/historico', '#cliente');
+  await p.focus('#cliente'); await p.keyboard.press('ArrowDown');
+  t('teclado: trocar a empresa mantém o foco na lista', (await focado()).startsWith('select|'), await focado());
+
   t('nenhum recurso externo carregado', externos.length === 0, externos);
   t('nenhum erro no console', erros.length === 0, erros);
   await ctx.close();
